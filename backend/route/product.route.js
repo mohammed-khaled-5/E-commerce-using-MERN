@@ -1,0 +1,56 @@
+import express from "express";
+import * as productService from "../services/productService.js";
+import mongoose from "mongoose";
+import roleAuthMiddleware from "../middleware/roleAuthMiddleware.js";
+import authMiddleware from "../middleware/authMiddleware.js";
+import { validateProduct } from "../middleware/validateProduct.js";
+
+const router = express.Router();
+
+// Get all items with pagination
+router.get("/", async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const searchVal = req.query.search || "";
+
+    const products = await productService.getAllProducts(limit, page, searchVal);
+    res.status(200).send(products);
+  } catch (e) {
+    console.error(e.message);
+    res.status(500).send({ error: "Internal error" });
+  }
+});
+
+// Get product by ID
+router.get("/:id", async (req, res) => {
+  const id = req.params.id;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({ error: "Invalid product ID" });
+  }
+
+  const product = await productService.getProductById(id);
+  product
+    ? res.status(200).send(product)
+    : res.status(404).send({ error: "product can not be found" });
+});
+
+// Create product (admin only)
+router.post(
+  "/",
+  authMiddleware,
+  roleAuthMiddleware("admin"),
+  validateProduct,
+  async (req, res) => {
+    try {
+      const product = req.body;
+      const createdProduct = await productService.createProduct(product);
+      res.status(201).send(createdProduct);
+    } catch (e) {
+      console.log(e.message);
+      res.status(500).send({ error: "internal server error" });
+    }
+  }
+);
+
+export default router;
